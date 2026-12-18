@@ -1,10 +1,16 @@
 # platjam 0.0.100.900
 
 * Added colorspace, withr to Imports.
-* New function `first_centerby_group()` intended to automate heatmap data
-centering, especially when using various `factor_colnames` and optionally
-various `centerby_colnames`.
 
+## New functions
+
+* `first_centerby_group()`
+   * intended to automate heatmap data
+   centering, especially when using various `factor_colnames` and optionally
+   various `centerby_colnames`.
+
+* `gaps_by_factor_colnames()`
+   * Creates heatmap gaps by counting the factor level changes per column split.
 
 # platjam 0.0.99.950
 

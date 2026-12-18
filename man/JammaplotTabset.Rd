@@ -101,7 +101,7 @@ function.}
 }
 \description{
 Markdown tabset iterator for JammaPlot MA-plots, currently
-in development and not ready for production use.
+work-in-progress, not ready for production use.
 }
 \details{
 This function provides a convenient way to apply markdown
