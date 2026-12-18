@@ -1,13 +1,101 @@
 # TODO for platjam
 
+## 11dec2026
+
+* `design2colors()`
+   * `lightness_columns` should still respect `color_sub` values,
+   and when assigned the column, it should apply `color2gradient()`,
+   but still treat the lightness as if it were greyscale when
+   applying to other columns.
+   * Debug why `color_sub` is not consistently applied to all
+   column values.
+
+## 04sep2026
+
+* Coverage heatmaps
+
+   * It would be useful to have option for hierarchical clustering
+   as a "row ordering" choice, instead of sorting by enrichment/signal.
+   Might be a good alternative to k-means clustering, which adds
+   new row groups, and can make the results confusing.
+   The hcluster may allow quick review before deciding to split rows.
+
+## 28aug2026
+
+* Add helper function for Rmarkdown/Quarto collapsible buttons:
+
+   * To open:
+
+```
+<p><a class="btn btn-primary" data-toggle="collapse" href="#collapseExample1" role="button" aria-expanded="false" aria-controls="collapseExample1">
+    Click For Answer
+</a></p>
+<div class="collapse" id="collapseExample1"><div class="card card-body">
+```
+
+   * Any content can be hidden inside the div.
+   * To close: `</div></div>`
+
+* Same idea but using a pulldown type arrow:
+
+```
+<details><summary>Click to reveal</summary>
+Any content goes here.
+</details> 
+```
+
 ## 06aug2026
 
-* Normalize bigwigs from Salmon quant data.
+* Salmon quant import improvements:
 
-   * Inputs:
-   Salmon quant folders
-   curation.txt: sample-to-group (and -to-bigwig if needed)
-   bigwig files: must match curation.txt somehow
+   * Support missing `curation_txt`, "as-is" mode.
+   * Support option to keep only what matches `tx2gene`, "as-is" mode.
+   * Check for "common" errors upfront:
+   EnsEMBL ID "ENSG000000123.2_4" in GTF does not match
+   "ENSG000000123.2_5" from the transcript FASTA file, and
+   thus the Salmon index.
+   See `tximport` argument 'ignoreTxVersion'.
+   * Check for missing "_gb" gene-body entries in `tx2gene`,
+   add them as filler rows if possible.
+   * Summarize when rownames mismatch, e.g. how many of each,
+   and give some examples for follow-up action.
+
+* Method: add `curation_txt` to SE.
+* Method: Salmon quant data to normalization factors.
+
+   * Goal: Standalone "Rscript" type tool.
+   Takes: `'quant.sf'`.
+   Saves: `'Normalization_factors.txt'`.
+   Requires: tx2gene or GTF with which to derive tx2gene.
+   * Make `tx2gene` as tolerant as possible.
+
+      * Test whether NFs differ when using: TxSE, GeneSE, GeneBodySE.
+      * Test NF when using 80% of the data, e.g. test tolerance
+      to "dropout" of mismatched tx2gene entries.
+      * Compare NFs across with jammanorm, TMM, RLE.
+
+   * No need for `curation_txt`.
+   Therefore, it cannot perform "fancy" normalization subgroups.
+   * Default threshold: `log2_min_count>=5` with jammanorm.
+
+* Method: Normalize RNA-seq coverage files by Normalization factors.
+
+   * **Check for wiggletools R interface.** Or assume commandline PATH.
+
+      * wiggletools
+      * bedgraphToBigWig
+
+   * Use `processx::run()` to manage multiple parallel tasks.
+   * Inputs: quant.sf, NFs, genome
+   * Optional: `curation_txt` for groups
+   * Arguments:
+   output_as: sample or group
+   output_format: bigwig, bedgraph
+   genome: necessary for chromosome sizes
+   * Output:
+   bigwig file(s), or bedgraph
+   Rename samples from: `basename.pos.bw` to `basename_norm.pos.bw`.
+   Rename group from `basename.pos.bw` to `groupname_norm.pos.bw`.
 
 * Create Markdown summary document of various rules and guides:
 
@@ -36,6 +124,22 @@
    * Heatmap: max rows (for overall data), column split, row split,
    centerBy_colnames as `list`? Intended as an "overview".
    * HeatmapHits: SEStats, SEDesign
+
+* Create `qmd_tab_iterator()` - Qmd equivalent.
+* Update Rmd/Qmd tabset wrapper:
+
+   * Tabs with one value --> No tab, only print the label.
+   * Alternate input: `tab_nested_list`.
+   Consider refactoring to use instead?
+   * New argument: `tab_names` named by `names(tab_list)`,
+   `character` labels.
+   When given, print: `'Type: Tab1'` for first tab, `'Tab2'`, `'Tab3'`.
+   * Add return value as `list`.
+   * Refactor `'test=TRUE'`:
+   
+      * Iterate all tabs upfront, populate visibility.
+      Consider creating new `tab_nested_list`.
+      * Hide tabs when all child tabs are empty
 
 
 ## 31jul2026

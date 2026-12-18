@@ -126,6 +126,7 @@
 #'    which `colnames(x)` to use, in order, for group lightness gradient.
 #' @param class_colnames `character` or `intger` vector indicating
 #'    higher-level grouping of `group_colnames`
+#' @param ignore_colnames `character` with optional columns to ignore.
 #' @param color_list `list` default NULL, with names in `colnames(x)`
 #'    with optional color assignments by column. This argument represents
 #'    input recognized by `heatmap_se()` argument `sample_color_list`.
@@ -185,6 +186,10 @@
 #' @param end_hue_pad `integer` used to pad hues at the end of a
 #'    color wheel sequence, typically useful to ensure the last color
 #'    is not similar to the first color.
+#' @param hue_offset `numeric` hue angular offset, default 0 starts with
+#'    the first color defined for the 'preset' in colorjam.
+#'    The offset should be in degrees, ranging from 0 to 360, applied
+#'    to the appropriate color wheel.
 #' @param desat `numeric` vector extended to length=2, used to desaturate
 #'    class/group colors, then remaining colors, in order. The intended
 #'    effect is to have class/group colors visibly more colorful than
@@ -345,41 +350,41 @@
 #'
 #'
 #' @export
-design2colors <- function
-(x,
- group_colnames=NULL,
- lightness_colnames=NULL,
- class_colnames=NULL,
- ignore_colnames=NULL,
- color_list=NULL,
- color_sub=NULL,
- color_sub_max=NULL,
- preset="dichromat2",
- phase=1,
- rotate_phase=-1,
- class_pad=2,
- end_hue_pad=0,
- hue_offset=0,
- desat=c(0, 0.4),
- dex=c(2, 5),
- Crange=NULL,#c(70, 120),
- Lrange=NULL,#c(45, 90),
- na_color="grey90",
- use_naValue="<NA>",
- shuffle_colors=FALSE,
- force_consistent_colors=TRUE,
- use_add_colors=FALSE,
- plot_type=c("table",
-    "list",
-    "none"),
- return_type=c("list",
-    "df",
-    "vector"),
- verbose=FALSE,
- debug=c("none",
-    "cardinality"),
- ...)
-{
+design2colors <- function(
+   x,
+   group_colnames=NULL,
+   lightness_colnames=NULL,
+   class_colnames=NULL,
+   ignore_colnames=NULL,
+   color_list=NULL,
+   color_sub=NULL,
+   color_sub_max=NULL,
+   preset="dichromat2",
+   phase=1,
+   rotate_phase=-1,
+   class_pad=2,
+   end_hue_pad=0,
+   hue_offset=0,
+   desat=c(0, 0.4),
+   dex=c(2, 5),
+   Crange=NULL,#c(70, 120),
+   Lrange=NULL,#c(45, 90),
+   na_color="grey90",
+   use_naValue="<NA>",
+   shuffle_colors=FALSE,
+   force_consistent_colors=TRUE,
+   use_add_colors=FALSE,
+   plot_type=c("table",
+      "list",
+      "none"),
+   return_type=c("list",
+      "df",
+      "vector"),
+   verbose=FALSE,
+   debug=c("none",
+      "cardinality"),
+   ...
+) {
    #
    if (length(x) == 0) {
       return(NULL)
@@ -387,7 +392,7 @@ design2colors <- function
    debug <- match.arg(debug);
 
    # Convert SummarizedExperiment to data.frame using colData(x)
-   if ("SummarizedExperiment" %in% class(x)) {
+   if (inherits(x, "SummarizedExperiment")) {
       x <- data.frame(check.names=FALSE,
          SummarizedExperiment::colData(x));
    } else if (inherits(x, "DataFrame")) {
@@ -404,7 +409,7 @@ design2colors <- function
    }
 
    # check for duplicated colnames
-   if (any(duplicated(colnames(x)))) {
+   if (anyDuplicated(colnames(x)) > 0) {
       # Todo: Consider a warning
       if (verbose) {
          jamba::printDebug("design2colors(): ",
@@ -424,10 +429,8 @@ design2colors <- function
    if (length(class_pad) != 1 || class_pad < 0 ) {
       class_pad <- 1;
    }
-   desat <- rep(desat,
-      length.out=2);
-   dex <- rep(dex,
-      length.out=2);
+   desat <- rep_len(desat, 2);
+   dex <- rep_len(dex, 2);
 
    ## Todo:
    # validate color_list input
@@ -469,7 +472,7 @@ design2colors <- function
          NA)
       color_sub1[!is.na(color_sub1)] <- jamba::rgb2col(
          col2rgb(color_sub1[!is.na(color_sub1)]))
-      if (any(is.na(color_sub1))) {
+      if (anyNA(color_sub1)) {
          # NA values may be color gradients
          color_sub1_ramps <- sapply(color_sub[is.na(color_sub1)], function(i){
             j <- tryCatch({
@@ -489,20 +492,14 @@ design2colors <- function
    }
 
    # handle each argument of colnames
-   if (length(group_colnames) > 0) {
-      if (is.numeric(group_colnames)) {
-         group_colnames <- jamba::rmNA(colnames(x)[group_colnames]);
-      }
+   if ((length(group_colnames) > 0) && is.numeric(group_colnames)) {
+      group_colnames <- jamba::rmNA(colnames(x)[group_colnames]);
    }
-   if (length(lightness_colnames) > 0) {
-      if (is.numeric(lightness_colnames)) {
-         lightness_colnames <- jamba::rmNA(colnames(x)[lightness_colnames]);
-      }
+   if ((length(lightness_colnames) > 0) && is.numeric(lightness_colnames)) {
+      lightness_colnames <- jamba::rmNA(colnames(x)[lightness_colnames]);
    }
-   if (length(class_colnames) > 0) {
-      if (is.numeric(class_colnames)) {
-         class_colnames <- jamba::rmNA(colnames(x)[class_colnames]);
-      }
+   if ((length(class_colnames) > 0) && is.numeric(class_colnames)) {
+      class_colnames <- jamba::rmNA(colnames(x)[class_colnames]);
    }
 
    # handle empty group_colnames
@@ -662,7 +659,7 @@ design2colors <- function
          return(x)
       }
       if (inherits(x, "factor") &&
-            any(is.na(x)) &&
+            anyNA(x) &&
             !any(NA %in% levels(x))) {
          # add NA as a formal factor level
          x <- factor(x,
@@ -837,14 +834,13 @@ design2colors <- function
          phase_seq <- rev(phase_seq);
       }
    } else {
-      phase_seq <- rep(abs(phase),
-         length.out=sum(gdf$real %in% c(1)));
+      phase_seq <- rep_len(abs(phase), sum(gdf$real %in% c(1)));
    }
    gdf$phase <- 1;
    gdf$phase[gdf$real %in% c(1)] <- phase_seq;
 
    # calculate all required colors
-   use_step <- colorjam::colorjam_presets(preset=preset)$default_step;
+   # use_step <- colorjam::colorjam_presets(preset=preset)$default_step;
    do_colors <- (gdf$real %in% c(NA, 1));
    use_colors <- colorjam::rainbowJam(n=sum(do_colors),
       phase=gdf$phase,
@@ -861,7 +857,9 @@ design2colors <- function
    names(class_group_color) <- gdf$class_group;
 
    # check for color_sub defined for each class_group
-   # jamba::printDebug("color_sub_atomic:");print(color_sub_atomic);# debug
+   if (verbose > 1) {
+      jamba::printDebug("color_sub_atomic:");print(color_sub_atomic);# debug
+   }
    if (any(as.character(gdf$class_group) %in% names(color_sub_atomic))) {
       # jamba::printDebug("Match color_sub to group name.");
       imatch <- match(gdf$class_group, names(color_sub_atomic));
@@ -872,7 +870,7 @@ design2colors <- function
    }
 
    # get mean color hue per class
-   class_hues <- NULL;
+   # class_hues <- NULL;
    if (length(class_colnames) > 0) {
       # calculate mean hue per class
       gdf_split <- split(gdf$class_group_color,
@@ -906,6 +904,9 @@ design2colors <- function
       # color gradient if assigned to the same value
       color_sub[names(class_color)] <- class_color;
    }
+   if (verbose > 1) {
+      jamba::printDebug("color_sub_atomic:");print(color_sub_atomic);# debug
+   }
 
    if (verbose) {
       jamba::printDebug("design2colors(): ",
@@ -920,7 +921,7 @@ design2colors <- function
    udf$class_group_color <- class_group_color[as.character(udf$class_group)]
    xdf$class_group_color <- class_group_color[as.character(xdf$class_group)];
    class_group_lightness_color <- NULL;
-   if (any(duplicated(udf$class_group_color))) {
+   if (anyDuplicated(udf$class_group_color) > 0) {
       class_group_lightness_color <- jamba::color2gradient(udf$class_group_color,
          dex=dex[1]);
       names(class_group_lightness_color) <- udf$class_group_lightness;
@@ -950,7 +951,7 @@ design2colors <- function
    # Note: use all columns including class, group, lightness
    # which allows various combinations to be detected and assigned.
    if (length(rownames(x)) == 0 ||
-         any(!grepl("^[0-9]+$", rownames(x)))) {
+         !all(grepl("^[0-9]+$", rownames(x)))) {
       # if rownames are entirely integers, do not assign categorical colors
       iter_colnames <- jamba::nameVector(colnames(x));
    } else {
@@ -979,7 +980,7 @@ design2colors <- function
          idf <- unique(data.frame(check.names=FALSE,
             ivalues,
             xdf[xmatch, kcolname, drop=FALSE]));
-         if (any(duplicated(idf[[icol]]))) {
+         if (anyDuplicated(idf[[icol]]) > 0) {
             next;
          } else {
             kcolors <- jamba::nameVector(
@@ -1075,10 +1076,8 @@ design2colors <- function
             # color_list or color_sub
             if (icol %in% names(color_list)) {
                use_icolor <- color_list[[icol]];
-               if (length(names(use_icolor)) > 0) {
-                  if (any(names(use_icolor)) %in% ivalues) {
-                     # Todo: figure out how to skip some values if needed
-                  }
+               if ((length(names(use_icolor)) > 0) && (any(names(use_icolor)) %in% ivalues)) {
+                  # Todo: figure out how to skip some values if needed
                }
             } else {
                use_icolor <- color_sub[[icol]];
@@ -1089,7 +1088,7 @@ design2colors <- function
                   dex=dex[2],
                   n=length(ivalues)),
                ivalues);
-            if (any(is.na(x_input[[icol]]))) {
+            if (anyNA(x_input[[icol]])) {
                icolors <- c(icolors,
                   jamba::nameVector(na_color, use_naValue))
             }
@@ -1117,6 +1116,9 @@ design2colors <- function
             new_color_atomic)
          color_sub_atomic <- c(color_sub_atomic,
             new_color_atomic)
+      }
+      if (verbose > 1) {
+         jamba::printDebug("new_color_atomic added to color_sub_atomic:");print(color_sub_atomic);# debug
       }
 
       ###################################################
@@ -1166,6 +1168,9 @@ design2colors <- function
             jamba::printDebug("design2colors(): ",
                "add_values in names(color_sub_atomic): ",
                intersect(add_values, names(color_sub_atomic)));
+            jamba::printDebug("design2colors(): ",
+               "names(color_sub_atomic): ",
+               names(color_sub_atomic));# debug
          }
          add_values_1 <- intersect(
             add_values,
@@ -1318,7 +1323,7 @@ design2colors <- function
    # remove any duplicated names, where the same value
    # appeared in multiple columns. This step retains only the
    # first color assignment per value.
-   if (any(duplicated(names(all_colors_v)))) {
+   if (anyDuplicated(names(all_colors_v)) > 0) {
       all_colors_v <- all_colors_v[!duplicated(names(all_colors_v))];
    }
 
@@ -1351,7 +1356,7 @@ design2colors <- function
       print_color_list(all_colors_list);
    }
 
-   if (!desat[1] == 0) {
+   if (desat[1] != 0) {
       all_colors_list <- lapply(all_colors_list, function(i){
          if (is.function(i)) {
             i;
@@ -1481,20 +1486,34 @@ design2colors <- function
 #' cardinality(d, adm, verbose=TRUE)
 #'
 #' cardinality(d, adm, verbose=2)
-#'
+#' 
+#' @returns `numeric` vector with elements 'from' and 'to',
+#'    with the approximate ratio.
+#' 
+#' @param x,y vectors with values in two paired vectors.
+#'    * Alternatively, either could be a table-like object, such
+#'    as `data.frame`, `tbl`, `matrix`, or similar, in which
+#'    case all columns are concatenated using `jamba::pasteByRow()`.
+#'    * When only `x` is supplied, it can have two columns, which
+#'    will be interpreted as x,y.
+#' @param verbose `logical` whether to print verbose output.
+#' @param ... additional arguments are ignored.
+#' 
 #' @export
-cardinality <- function
-(x,
- y=NULL,
- verbose=FALSE,
- ...)
-{
+cardinality <- function(
+   x,
+   y=NULL,
+   verbose=FALSE,
+   ...
+) {
    #
-   df_classes <- c("matrix",
+   df_classes <- c(
+      "matrix",
       "data.frame",
       "DataFrame",
       "DFrame",
-      "tbl");
+      "tbl"
+   );
    if (length(y) > 0 && any(df_classes %in% class(y))) {
       if (verbose) {
          jamba::printDebug("cardinality(): ",
@@ -1515,18 +1534,22 @@ cardinality <- function
             x <- data.frame(x=x,
                y=y);
          } else {
-            if (!ncol(x) == 2) {
+            if (ncol(x) != 2) {
                stop("When x is supplied alone, it must have two columns.");
             }
-            x <- data.frame(x=x[,1],
-               y=x[,2]);
+            x <- data.frame(
+               x=x[,1],
+               y=x[,2]
+            );
          }
       } else {
          if (length(y) == 0) {
             stop("When x is a vector, y must be supplied.");
          }
-         x <- data.frame(x=x,
-            y=y);
+         x <- data.frame(
+            x=x,
+            y=y
+         );
       }
    }
 
@@ -1562,19 +1585,24 @@ cardinality <- function
 #' @param ... additional arguments are ignored.
 #'
 #' @family jam color functions
-#'
+#' 
+#' @returns `list` with two elements:
+#' * `'df'`: `data.frame` as provided at input.
+#' * `'color_sub'`: `character` vector of colors, named by `numeric`
+#' values observed in the data.
+#' 
 #' @export
-df_to_numcolors <- function
-(df,
- colramp=c("Reds"),
- colramp_divergent=c("RdBu_r"),
- trimRamp=c(1, 2),
- ...)
-{
+df_to_numcolors <- function(
+   df,
+   colramp=c("Reds"),
+   colramp_divergent=c("RdBu_r"),
+   trimRamp=c(1, 2),
+   ...
+) {
    # find numeric columns
    numcols <- which(unname(jamba::sclass(df)) %in% c("integer", "numeric", "float"))
-   colramp <- rep(colramp, length.out=length(numcols));
-   colramp_divergent <- rep(colramp_divergent, length.out=length(numcols));
+   colramp <- rep_len(colramp, length(numcols));
+   colramp_divergent <- rep_len(colramp_divergent, length(numcols));
 
    # calculate max value per column
    nummaxs <- sapply(numcols, function(i){
@@ -1612,5 +1640,6 @@ df_to_numcolors <- function
    }
    return(list(
       df=df,
-      color_sub=colsub));
+      color_sub=colsub
+   ));
 }

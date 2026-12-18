@@ -1367,15 +1367,14 @@ nmatlist2heatmaps <- function
          }
       })
    }
-   transform_label <- rep(transform_label, length.out=length(nmatlist))
+   transform_label <- rep_len(transform_label, length(nmatlist))
    # convert transform to proper function
    transform <- get_numeric_transform(transform);
    if (!is.list(transform)) {
       transform <- list(transform);
    }
    if (length(transform) != length(nmatlist)) {
-      transform <- rep(transform,
-         length.out=length(nmatlist));
+      transform <- rep_len(transform, length(nmatlist));
    }
    if (verbose > 1) {
       jamba::printDebug("nmatlist2heatmaps(): ",
@@ -1431,7 +1430,7 @@ nmatlist2heatmaps <- function
             "{.var row_order} must be supplied as a {.cls numeric} vector,",
             " preferably using {.code names(row_order)} to match rownames."))
       }
-      if (any(duplicated(row_order))) {
+      if (anyDuplicated(row_order)) {
          cli::cli_abort(message=paste0(
             "{.var row_order} contained duplicate values which are not valid.",
             " If these values are actually scores, they can be converted to",

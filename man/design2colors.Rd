@@ -52,6 +52,8 @@ which \code{colnames(x)} to use, in order, for group lightness gradient.}
 \item{class_colnames}{\code{character} or \code{intger} vector indicating
 higher-level grouping of \code{group_colnames}}
 
+\item{ignore_colnames}{\code{character} with optional columns to ignore.}
+
 \item{color_list}{\code{list} default NULL, with names in \code{colnames(x)}
 with optional color assignments by column. This argument represents
 input recognized by \code{heatmap_se()} argument \code{sample_color_list}.
@@ -125,6 +127,11 @@ across class, and more similar to each other within class.}
 \item{end_hue_pad}{\code{integer} used to pad hues at the end of a
 color wheel sequence, typically useful to ensure the last color
 is not similar to the first color.}
+
+\item{hue_offset}{\code{numeric} hue angular offset, default 0 starts with
+the first color defined for the 'preset' in colorjam.
+The offset should be in degrees, ranging from 0 to 360, applied
+to the appropriate color wheel.}
 
 \item{desat}{\code{numeric} vector extended to length=2, used to desaturate
 class/group colors, then remaining colors, in order. The intended

@@ -6,6 +6,24 @@
 \usage{
 cardinality(x, y = NULL, verbose = FALSE, ...)
 }
+\arguments{
+\item{x, y}{vectors with values in two paired vectors.
+\itemize{
+\item Alternatively, either could be a table-like object, such
+as \code{data.frame}, \code{tbl}, \code{matrix}, or similar, in which
+case all columns are concatenated using \code{jamba::pasteByRow()}.
+\item When only \code{x} is supplied, it can have two columns, which
+will be interpreted as x,y.
+}}
+
+\item{verbose}{\code{logical} whether to print verbose output.}
+
+\item{...}{additional arguments are ignored.}
+}
+\value{
+\code{numeric} vector with elements 'from' and 'to',
+with the approximate ratio.
+}
 \description{
 Determine cardinality between two vectors
 }

@@ -25,6 +25,14 @@ color gradient, thus avoiding extreme colors.}
 
 \item{...}{additional arguments are ignored.}
 }
+\value{
+\code{list} with two elements:
+\itemize{
+\item \code{'df'}: \code{data.frame} as provided at input.
+\item \code{'color_sub'}: \code{character} vector of colors, named by \code{numeric}
+values observed in the data.
+}
+}
 \description{
 Convert data.frame to numeric color substitution
 }

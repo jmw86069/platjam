@@ -1,6 +1,6 @@
 Package: platjam
 Title: Platform Jam, biological platform importers.
-Version: 0.0.99.950
+Version: 0.0.100.900
 Authors@R: person(given="James M.", family="Ward",
     email="jmw86069@gmail.com", role=c("aut", "cre"))
 Description: Platform data import methods for biological platform
@@ -17,6 +17,8 @@ Imports: jamba (>= 1.0.4),
     genejam (>= 0.0.16.900),
     XML,
     stringi,
+    colorspace,
+    withr,
     cli
 Suggests: 
     ComplexHeatmap,
