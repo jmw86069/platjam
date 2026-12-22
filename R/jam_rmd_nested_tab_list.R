@@ -47,6 +47,7 @@
 #' nested_tab_list <- make_nested_tab_list(tab_list, base_fn)
 #' str(nested_tab_list)
 #' 
+#' @export
 make_nested_tab_list <- function
 (
    tab_list,
@@ -70,7 +71,10 @@ make_nested_tab_list <- function
             # names(outlist1) <- iname;
             outlist1;
          } else {
-            if (isFALSE(cp_base_fn(test=TRUE))) {
+            if (
+               "test" %in% names(formals(cp_base_fn)) &&
+               isFALSE(cp_base_fn(test=TRUE))
+            ) {
                return(NULL)
             }
             return(TRUE)

@@ -1,3 +1,11 @@
+# platjam 0.0.101.950
+
+## Hotfix
+
+* `make_nested_tab_list()`
+   * Now it is exported.
+   * Now properly handles functions without 'test' argument.
+
 # platjam 0.0.101.900
 
 ## New functions
