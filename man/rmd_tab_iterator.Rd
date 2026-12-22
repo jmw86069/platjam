@@ -5,11 +5,13 @@
 \title{RMarkdown tab iterator}
 \usage{
 rmd_tab_iterator(
-  tab_list,
+  tab_list = NULL,
+  nested_tab_list = NULL,
   fn_list = NULL,
   base_fn = NULL,
   tab_labels = NULL,
   heading_level = 2,
+  display_tabs = TRUE,
   verbose = FALSE,
   quiet = FALSE,
   htmlOut = TRUE,
@@ -28,6 +30,17 @@ a layer of tabs, with tabs \code{"ACTB"}, and \code{"GAPDH"}. For the \code{"ACT
 tab it will assign \code{use_gene <- "ACTB"} for use in the tab.
 \item the names of the \code{list} should match \code{names(prep_list)}
 \item each \code{character} vector contains the tabs to display
+}}
+
+\item{nested_tab_list}{\code{list} as output from \code{make_nested_tab_list()},
+or in the same format.
+\itemize{
+\item The \code{names()} should contain one value, used as a variable name.
+\item It should be a \code{list} whose \code{names()} are values to assign to
+the variable.
+\item It should be a \code{list} with one name, the name of another variable.
+\item That should be a \code{list} with values to assign to that variable.
+\item And so on. See \code{make_nested_tab_list()} for an example.
 }}
 
 \item{fn_list}{\code{list} of \code{functions} to apply to corresponding
@@ -55,9 +68,24 @@ Only when it returns \code{TRUE} will the tab be displayed, otherwise the
 tab is skipped.
 }}
 
+\item{tab_labels}{\code{list} whose names match \code{names(tab_list)} with
+\code{character} vectors with labels to use. These \code{character} vectors
+should also be named consistent with names in \code{tab_list},
+see examples.}
+
 \item{heading_level}{\code{numeric} heading level to use, where
 \code{heading_level=2} will use the markdown heading \code{"##"}, and
 tabs beneath this depth will use \code{"###"} and so no.}
+
+\item{display_tabs}{\code{logical} default TRUE, whether to print tabs
+at all. Use FALSE as a convenient way to call the \code{base_fn} for
+all conditions and not print any markdown tabs, for example if
+the processing does not produce any output.
+It may be useful to refactor \code{base_fn} to do less work, by preparing
+data in early steps, then create plots in subsequent steps.
+That process may be useful because Rmarkdown cache can be used
+for the preparation step, allowing iterative updates to the steps
+which create plots without invalidating the cache used for preparation.}
 
 \item{verbose}{\code{logical} indicating whether to print verbose output.
 Note that output will honor \code{htmlOut} which encodes output in
@@ -156,50 +184,66 @@ in the third layer will also be hidden.
 }
 }
 \examples{
-tab_labels <- list(
-   assay_name=c(
-      raw="raw data",
-      jammanorm_raw="log ratio normalized",
-      quantile_raw="quantile normalized"),
-   centerby_name=c(
-      global="global-centered",
-      `1st_control`="centered vs first control")
-   )
+# start with example base_fn
 base_fn <- function(...){
+   if (isTRUE(test)) {
+      return(TRUE)
+   }
    plot(x=c(0, 3), y=c(0, 3), asp=1, pch=".")
    text(x=c(1, 1.5, 2), y=c(1, 1.5, 2),
       c(paste0("assay_name:\n", assay_name),
       paste0("formatting:\n", formatting),
       paste0("centerby_name:\n", centerby_name)))
 }
+# create tab_list
 tab_list <- list(
-   assay_name=c("raw", "jammanorm_raw", "quantile_raw"),
-   formatting=c("tab-delimited", "RData"),
-   centerby_name=c("global", "1st_control"))
+   assay_name=c(
+      "counts",
+      "jammanorm_counts",
+      "quantile_counts"),
+   formatting=c(
+      "tab-delimited",
+      "RData"),
+   centerby_name=c(
+      "global",
+      "first"))
+# assign optional tab_labels
+tab_labels <- list(
+   assay_name=c(
+      counts="raw counts",
+      jammanorm_raw="log-ratio normalized",
+      quantile_raw="quantile normalized"),
+   centerby_name=c(
+      global="Global-centered",
+      `first`="vs first group")
+   )
 rmd_tab_iterator(
    tab_list=tab_list,
-   fn_list=NULL,
    base_fn=base_fn,
-   tab_labels=tab_labels,
-   heading_level=3,
-   verbose=FALSE)
+   tab_labels=tab_labels)
+
+# example using argument test
+test_base_fn <- function(..., test=FALSE){
+   if (isTRUE(test)) {
+      if ("counts" \%in\% assay_name && "RData" \%in\% formatting) {
+         return(FALSE)
+      }
+      return(TRUE)
+   }
+   plot(x=c(0, 3), y=c(0, 3), asp=1, pch=".")
+   text(x=c(1, 1.5, 2), y=c(1, 1.5, 2),
+      c(paste0("assay_name:\n", assay_name),
+      paste0("formatting:\n", formatting),
+      paste0("centerby_name:\n", centerby_name)))
+}
+rmd_tab_iterator(
+   tab_list=tab_list,
+   base_fn=test_base_fn,
+   tab_labels=tab_labels)
 
 }
 \seealso{
-Other jam utility functions:
-\code{\link[=cardinality]{cardinality()}},
-\code{\link[=color_complement]{color_complement()}},
-\code{\link[=convert_PD_df_to_SE]{convert_PD_df_to_SE()}},
-\code{\link[=convert_imputed_assays_to_na]{convert_imputed_assays_to_na()}},
-\code{\link[=curate_se_colData]{curate_se_colData()}},
-\code{\link[=curate_to_df_by_pattern]{curate_to_df_by_pattern()}},
-\code{\link[=design2layout]{design2layout()}},
-\code{\link[=get_numeric_transform]{get_numeric_transform()}},
-\code{\link[=handle_df_args]{handle_df_args()}},
-\code{\link[=merge_proteomics_se]{merge_proteomics_se()}},
-\code{\link[=nmat_summary]{nmat_summary()}},
-\code{\link[=nmatlist_summary]{nmatlist_summary()}},
-\code{\link[=rowNormScale]{rowNormScale()}},
-\code{\link[=summit_from_vector]{summit_from_vector()}}
+Other jam markdown functions:
+\code{\link[=make_nested_tab_list]{make_nested_tab_list()}}
 }
-\concept{jam utility functions}
+\concept{jam markdown functions}

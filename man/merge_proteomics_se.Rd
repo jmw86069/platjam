@@ -133,7 +133,6 @@ Other jam utility functions:
 \code{\link[=handle_df_args]{handle_df_args()}},
 \code{\link[=nmat_summary]{nmat_summary()}},
 \code{\link[=nmatlist_summary]{nmatlist_summary()}},
-\code{\link[=rmd_tab_iterator]{rmd_tab_iterator()}},
 \code{\link[=rowNormScale]{rowNormScale()}},
 \code{\link[=summit_from_vector]{summit_from_vector()}}
 }

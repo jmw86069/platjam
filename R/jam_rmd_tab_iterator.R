@@ -68,7 +68,7 @@
 #' @returns `NULL` invisibly, this function is called for the by-product
 #'    of printing RMarkdown-compatible output.
 #'
-#' @family jam utility functions
+#' @family jam markdown functions
 #'
 #' @param tab_list `list` of `character` or `list` objects.
 #'   * each `list` entry represents a layer of tabs
@@ -79,6 +79,14 @@
 #'   tab it will assign `use_gene <- "ACTB"` for use in the tab.
 #'   * the names of the `list` should match `names(prep_list)`
 #'   * each `character` vector contains the tabs to display
+#' @param nested_tab_list `list` as output from `make_nested_tab_list()`,
+#'    or in the same format.
+#'    * The `names()` should contain one value, used as a variable name.
+#'    * It should be a `list` whose `names()` are values to assign to
+#'    the variable.
+#'    * It should be a `list` with one name, the name of another variable.
+#'    * That should be a `list` with values to assign to that variable.
+#'    * And so on. See `make_nested_tab_list()` for an example.
 #' @param fn_list `list` of `functions` to apply to corresponding
 #'    layers of tabs.
 #'    * `names(prep_list)` must match `names(tab_list)`, and provides
@@ -98,9 +106,22 @@
 #'    `logical` indicating whether to print the corresponding tab.
 #'    Only when it returns `TRUE` will the tab be displayed, otherwise the
 #'    tab is skipped.
+#' @param tab_labels `list` whose names match `names(tab_list)` with
+#'    `character` vectors with labels to use. These `character` vectors
+#'    should also be named consistent with names in `tab_list`,
+#'    see examples.
 #' @param heading_level `numeric` heading level to use, where
 #'    `heading_level=2` will use the markdown heading `"##"`, and
 #'    tabs beneath this depth will use `"###"` and so no.
+#' @param display_tabs `logical` default TRUE, whether to print tabs
+#'    at all. Use FALSE as a convenient way to call the `base_fn` for
+#'    all conditions and not print any markdown tabs, for example if
+#'    the processing does not produce any output.
+#'    It may be useful to refactor `base_fn` to do less work, by preparing
+#'    data in early steps, then create plots in subsequent steps.
+#'    That process may be useful because Rmarkdown cache can be used
+#'    for the preparation step, allowing iterative updates to the steps
+#'    which create plots without invalidating the cache used for preparation.
 #' @param verbose `logical` indicating whether to print verbose output.
 #'    Note that output will honor `htmlOut` which encodes output in
 #'    HTML format.
@@ -117,67 +138,87 @@
 #'    calls to this function.
 #'
 #' @examples
-#' tab_labels <- list(
-#'    assay_name=c(
-#'       raw="raw data",
-#'       jammanorm_raw="log ratio normalized",
-#'       quantile_raw="quantile normalized"),
-#'    centerby_name=c(
-#'       global="global-centered",
-#'       `1st_control`="centered vs first control")
-#'    )
+#' # start with example base_fn
 #' base_fn <- function(...){
+#'    if (isTRUE(test)) {
+#'       return(TRUE)
+#'    }
 #'    plot(x=c(0, 3), y=c(0, 3), asp=1, pch=".")
 #'    text(x=c(1, 1.5, 2), y=c(1, 1.5, 2),
 #'       c(paste0("assay_name:\n", assay_name),
 #'       paste0("formatting:\n", formatting),
 #'       paste0("centerby_name:\n", centerby_name)))
 #' }
+#' # create tab_list
 #' tab_list <- list(
-#'    assay_name=c("raw", "jammanorm_raw", "quantile_raw"),
-#'    formatting=c("tab-delimited", "RData"),
-#'    centerby_name=c("global", "1st_control"))
+#'    assay_name=c(
+#'       "counts",
+#'       "jammanorm_counts",
+#'       "quantile_counts"),
+#'    formatting=c(
+#'       "tab-delimited",
+#'       "RData"),
+#'    centerby_name=c(
+#'       "global",
+#'       "first"))
+#' # assign optional tab_labels
+#' tab_labels <- list(
+#'    assay_name=c(
+#'       counts="raw counts",
+#'       jammanorm_raw="log-ratio normalized",
+#'       quantile_raw="quantile normalized"),
+#'    centerby_name=c(
+#'       global="Global-centered",
+#'       `first`="vs first group")
+#'    )
 #' rmd_tab_iterator(
 #'    tab_list=tab_list,
-#'    fn_list=NULL,
 #'    base_fn=base_fn,
-#'    tab_labels=tab_labels,
-#'    heading_level=3,
-#'    verbose=FALSE)
-#'
+#'    tab_labels=tab_labels)
+#' 
+#' # example using argument test
+#' test_base_fn <- function(..., test=FALSE){
+#'    if (isTRUE(test)) {
+#'       if ("counts" %in% assay_name && "RData" %in% formatting) {
+#'          return(FALSE)
+#'       }
+#'       return(TRUE)
+#'    }
+#'    plot(x=c(0, 3), y=c(0, 3), asp=1, pch=".")
+#'    text(x=c(1, 1.5, 2), y=c(1, 1.5, 2),
+#'       c(paste0("assay_name:\n", assay_name),
+#'       paste0("formatting:\n", formatting),
+#'       paste0("centerby_name:\n", centerby_name)))
+#' }
+#' rmd_tab_iterator(
+#'    tab_list=tab_list,
+#'    base_fn=test_base_fn,
+#'    tab_labels=tab_labels)
+#' 
 #' @export
-rmd_tab_iterator <- function
-(tab_list,
- fn_list=NULL,
- base_fn=NULL,
- tab_labels=NULL,
- heading_level=2,
- verbose=FALSE,
- quiet=FALSE,
- htmlOut=TRUE,
- envir=NULL,
- ...)
-{
+rmd_tab_iterator <- function(
+   tab_list=NULL,
+   nested_tab_list=NULL,
+   fn_list=NULL,
+   base_fn=NULL,
+   tab_labels=NULL,
+   heading_level=2,
+   display_tabs=TRUE,
+   verbose=FALSE,
+   quiet=FALSE,
+   htmlOut=TRUE,
+   envir=NULL,
+   ...
+) {
    #
    if (TRUE %in% quiet) {
       verbose <- FALSE;
    }
-   printRmd <- function
-   (...,
-    htmlOut1=htmlOut,
-    comment=FALSE,
-    timeStamp=FALSE)
-   {
-      # wrapper around printDebug when printing in RMarkdown context
-      jamba::printDebug(...,
-         htmlOut=htmlOut1,
-         timeStamp=timeStamp,
-         comment=comment)
-   }
+
    # create a specific environment to hold iterated variables
-   if (!"environment" %in% class(envir)) {
+   if (!inherits(envir, "environment")) {
       if (verbose) {
-         printRmd("rmd_tab_iterator(): ",
+         jamba::printDebug("rmd_tab_iterator(): ",
             "created new environment ", "envir")
       }
       envir <- new.env();
@@ -185,8 +226,15 @@ rmd_tab_iterator <- function
    # attach(envir)
    # suppressWarnings(attach(envir))
 
-   tab_values <- tab_list[[1]];
-   tab_name <- head(names(tab_list), 1);
+   if (length(nested_tab_list) == 0) {
+      nested_tab_list <- make_nested_tab_list(tab_list, base_fn);
+   }
+   ## New logic
+   tab_name <- names(nested_tab_list)[1];
+   tab_values <- names(nested_tab_list[[tab_name]]);
+   ## Old logic
+   # tab_values <- tab_list[[1]];
+   # tab_name <- head(names(tab_list), 1);
    tab_label_set <- NULL;
    if (tab_name %in% names(tab_labels)) {
       tab_label_set <- tab_labels[[tab_name]];
@@ -210,16 +258,18 @@ rmd_tab_iterator <- function
       # which probably requires assembling each sub-component to determine
       # whether there is any output... Not going to happen for now.
       # check for argument 'test' in base_fn()
-      display_tab <- TRUE;
+      # display_tab <- TRUE;
       # display_tab_header <- TRUE;
-      test_tab_visibility <- FALSE;
-      if ("function" %in% class(base_fn)) {
-         if ("test" %in% names(formals(base_fn))) {
-            display_tab <- FALSE;
-            # display_tab_header <- FALSE;
-            test_tab_visibility <- TRUE;
-         }
-      }
+      # test_tab_visibility <- FALSE;
+      ## 22dec2026: no longer need to test for nested_tab_list
+      # if (
+      #    inherits(base_fn, "function") &&
+      #    "test" %in% names(formals(base_fn))
+      # ) {
+      #    display_tab <- FALSE;
+      #    # display_tab_header <- FALSE;
+      #    test_tab_visibility <- TRUE;
+      # }
 
       # assign value to the environment
       assign(x=tab_name,
@@ -227,7 +277,7 @@ rmd_tab_iterator <- function
          envir=envir)
 
       if (verbose) {
-         printRmd("rmd_tab_iterator(): ",
+         jamba::printDebug("rmd_tab_iterator(): ",
             tab_name, " <- ",
             c("c(",
                jamba::cPaste(paste0("'", tab_value, "'"), sep=", "),
@@ -243,7 +293,7 @@ rmd_tab_iterator <- function
          environment(tab_fn) <- envir;
          # call this function
          if (verbose) {
-            printRmd("rmd_tab_iterator(): ",
+            jamba::printDebug("rmd_tab_iterator(): ",
                "calling the tab function");
          }
          # tryCatch()
@@ -251,137 +301,148 @@ rmd_tab_iterator <- function
             tab_fn(...)
          }, error=function(e){
             if (!TRUE %in% quiet) {
-               printRmd("rmd_tab_iterator(): ",
+               jamba::printDebug("rmd_tab_iterator(): ",
                   c("Error during: ", "tab_fn(...)",
                      ". The error message is shown below:"),
                   sep="");
-               printRmd(e);
+               jamba::printDebug(e);
             }
          })
       }
 
-      # define the next iterator
-      new_tab_list <- tail(tab_list, -1);
-      if (length(new_tab_list) > 0) {
-         # there are more layers of tabs to render
-
-         # render this tab layer independent of visibility
-         # if (FALSE %in% test_tab_visibility && TRUE %in% display_tab) {
-            # display_tab_header <- FALSE;
+      ## define the next iterator
+      ## Old logic
+      # new_tab_list <- tail(tab_list, -1);
+      ## New logic
+      new_tab_list <- nested_tab_list[[tab_name]][[tab_value]];
+      if (length(new_tab_list) > 0 && is.list(new_tab_list)) {
+         # there are more layers of tabs to render also
+         # render this tab layer
+         if (isTRUE(display_tabs)) {
             cat(paste0("\n\n",
                heading_string, " ",
                tab_label, " ",
                tab_suffix,
                "\n\n"))
-         # }
+         }
 
-         new_fn_list <- fn_list[!names(fn_list) %in% tab_name]
-         new_tab_labels <- tab_labels[!names(tab_labels) %in% tab_name]
+         # new_fn_list <- fn_list[!names(fn_list) %in% tab_name]
+         # new_tab_labels <- tab_labels[!names(tab_labels) %in% tab_name]
          new_heading_level <- heading_level + 1;
          # define function so it inherits this enclosing environment
-         next_iterator <- function
-         (tab_list=new_tab_list,
-            fn_list=new_fn_list,
+         next_iterator <- function(
+            # tab_list=new_tab_list,
+            tab_list1=NULL,
+            nested_tab_list1=new_tab_list,
             base_fn1=base_fn,
-            tab_labels=new_tab_labels,
-            heading_level=new_heading_level,
+            fn_list1=fn_list,
+            tab_labels1=tab_labels,
+            # fn_list=new_fn_list,
+            # tab_labels=new_tab_labels,
+            heading_level1=new_heading_level,
             htmlOut1=htmlOut,
             verbose1=verbose,
             quiet1=quiet,
-            ...)
-         {
-            rmd_tab_iterator(tab_list=tab_list,
-               fn_list=fn_list,
+            ...
+         ) {
+            rmd_tab_iterator(
+               tab_list=tab_list1,
+               nested_tab_list=nested_tab_list1,
+               fn_list=fn_list1,
                base_fn=base_fn1,
-               tab_levels=tab_levels,
-               heading_level=heading_level,
+               tab_levels=tab_levels1,
+               heading_level=heading_level1,
                htmlOut=htmlOut1,
                verbose=verbose1,
                quiet=quiet1,
                envir=envir,
-               ...)
+               ...
+            )
          }
          if (verbose) {
-            printRmd("rmd_tab_iterator(): ",
+            jamba::printDebug("rmd_tab_iterator(): ",
                "calling the next layer of tabs");
          }
          next_iterator(...)
-      } else if ("function" %in% class(base_fn)) {
+      } else if (inherits(base_fn, "function")) {
          # this is the final layer of tabs
 
          # in order to test visibility we must set the environment
          environment(base_fn) <- envir;
 
+         ## Skip test for visibility
          # so we test visibility here
-         if (TRUE %in% test_tab_visibility) {
-            # call base_fn(test=TRUE)
-            if (verbose) {
-               printRmd("rmd_tab_iterator(): ",
-                  "calling ", "base_fn(..., test=TRUE)");
-            }
-            # tryCatch()
-            display_tab <- tryCatch({
-               base_fn(..., test=TRUE)
-            }, error=function(e){
-               if (!TRUE %in% quiet) {
-                  printRmd("rmd_tab_iterator(): ",
-                     c("Error during: ", "base_fn()",
-                        ". The error message is shown below:"),
-                     sep="");
-                  printRmd(e);
-               }
-               return(FALSE);
-            })
-            # empty return value is assumed to be FALSE
-            if (length(display_tab) == 0) {
-               display_tab <- FALSE
-            }
-            if (verbose) {
-               printRmd("rmd_tab_iterator(): ",
-                  "display_tab: ", display_tab);
-            }
-            if (TRUE %in% display_tab) {
-               cat(paste0("\n\n",
-                  heading_string, " ",
-                  tab_label, " ",
-                  tab_suffix,
-                  "\n\n"))
-            }
-         } else {
+         # if (TRUE %in% test_tab_visibility) {
+         #    # call base_fn(test=TRUE)
+         #    if (verbose) {
+         #       jamba::printDebug("rmd_tab_iterator(): ",
+         #          "calling ", "base_fn(..., test=TRUE)");
+         #    }
+         #    # tryCatch()
+         #    display_tab <- tryCatch({
+         #       base_fn(..., test=TRUE)
+         #    }, error=function(e){
+         #       if (!TRUE %in% quiet) {
+         #          jamba::printDebug("rmd_tab_iterator(): ",
+         #             c("Error during: ", "base_fn()",
+         #                ". The error message is shown below:"),
+         #             sep="");
+         #          jamba::printDebug(e);
+         #       }
+         #       return(FALSE);
+         #    })
+         #    # empty return value is assumed to be FALSE
+         #    if (length(display_tab) == 0) {
+         #       display_tab <- FALSE
+         #    }
+         #    if (verbose) {
+         #       jamba::printDebug("rmd_tab_iterator(): ",
+         #          "display_tab: ", display_tab);
+         #    }
+         #    if (TRUE %in% display_tab && TRUE %in% display_tabs) {
+         #       cat(paste0("\n\n",
+         #          heading_string, " ",
+         #          tab_label, " ",
+         #          tab_suffix,
+         #          "\n\n"))
+         #    }
+         # } else {
             # if we are testing visibility, then display the tab
+         # }
+         if (isTRUE(display_tabs)) {
             cat(paste0("\n\n",
                heading_string, " ",
                tab_label, " ",
                tab_suffix,
                "\n\n"));
-            display_tab <- TRUE;
          }
+         # display_tab <- TRUE;
 
+         if (verbose) {
+            jamba::printDebug("rmd_tab_iterator(): ",
+               "calling ", "base_fn(...)");
+         }
+         # tryCatch()
+         tryCatch({
+            base_fn(..., test=FALSE)
+         }, error=function(e){
+            if (!TRUE %in% quiet) {
+               jamba::printDebug("rmd_tab_iterator(): ",
+                  c("Error during: ", "base_fn()",
+                  ". The error message is shown below:"),
+                  sep="");
+               jamba::printDebug(e);
+            }
+         })
          # if present, call the final function
          # call this function
-         if (FALSE %in% test_tab_visibility || TRUE %in% display_tab) {
-            if (verbose) {
-               printRmd("rmd_tab_iterator(): ",
-                  "calling ", "base_fn(...)");
-            }
-            # tryCatch()
-            tryCatch({
-               base_fn(..., test=FALSE)
-            }, error=function(e){
-               if (!TRUE %in% quiet) {
-                  printRmd("rmd_tab_iterator(): ",
-                     c("Error during: ", "base_fn()",
-                     ". The error message is shown below:"),
-                     sep="");
-                  printRmd(e);
-               }
-            })
-         } else {
-            if (verbose) {
-               printRmd("rmd_tab_iterator(): ",
-                  "(a tab was skipped)");
-            }
-         }
+         # if (isTRUE(display_tab)) {
+         # } else {
+         #    if (verbose) {
+         #       jamba::printDebug("rmd_tab_iterator(): ",
+         #          "(a tab was skipped)");
+         #    }
+         # }
       }
    }
    return(invisible(NULL))

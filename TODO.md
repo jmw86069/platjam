@@ -1,5 +1,16 @@
 # TODO for platjam
 
+## 22dec2026
+
+* `rmd_tab_iterator()`
+   * DONE. Add option to silence output, for "processing-only" work.
+   * DONE. When argument `test` exists in `base_fn`, iterate upfront
+   to define which branches have children, then prune any
+   branches so the entire branch disappears when empty.
+   * DONE. Consider option for `tab_list` to accept nested `list`
+   instead of parallel `list`.
+
+
 ## 11dec2026
 
 * `design2colors()`

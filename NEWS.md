@@ -1,3 +1,22 @@
+# platjam 0.0.101.900
+
+## New functions
+
+* `make_nested_tab_list()` to convert `tab_list` to nested `list`
+to use with `rmd_tab_iterator()` specifically to hide tabs whose
+branches are entirely hidden.
+
+## Changes
+
+* `rmd_tab_iterator()`
+   * New argument `display_tabs` controls overall markdown tab output,
+   used to apply the iterative `base_fn` but when there is no other
+   output from that function. Useful as a preparatory step especially
+   when also using Rmarkdown or Quarto caching.
+   * When `base_fn` contains argument `'test'` it now hides
+   branches whose output is also entirely hidden.
+
+
 # platjam 0.0.100.900
 
 * Added colorspace, withr to Imports.

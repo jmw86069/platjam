@@ -18,6 +18,10 @@ reference:
   desc: color manipulation and assignment
   contents:
   - has_concept("jam color functions")
+- title: Jam Rmarkdown and Quarto functions
+  desc: Functions to enhance Rmarkdown and Quarto output
+  contents:
+  - has_concept("jam markdown functions")
 - title: UCSC genome browser track functions
   desc: Functions related to the UCSC genome browser
   contents:

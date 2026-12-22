@@ -1358,7 +1358,7 @@ nmatlist2heatmaps <- function
    }
    if (length(transform_label) == 0) {
       transform_label <- sapply(seq_along(transform), function(itr1){
-         if (length(names(transform)) > 0 && all(nchar(names(transform)[itr1]) > 0)) {
+         if (length(names(transform)) > 0 && all(nzchar(names(transform)[itr1]))) {
             names(transform)[itr1];
          } else if (is.character(transform[[itr1]])){
             transform[[itr1]]
